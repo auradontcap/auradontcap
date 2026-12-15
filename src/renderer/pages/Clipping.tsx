@@ -19,7 +19,6 @@ export function Clipping() {
   const [ffPath, setFfPath] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // cut
   const [file, setFile] = useState<string | null>(null);
   const [info, setInfo] = useState<ProbeInfo | null>(null);
   const [start, setStart] = useState('0');
@@ -29,7 +28,6 @@ export function Clipping() {
   const [maxH, setMaxH] = useState('');
   const [audio, setAudio] = useState(true);
   const [name, setName] = useState('');
-  // capture
   const ls = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
   const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* indisponible */ } };
   const [fps, setFpsState] = useState(Number(ls('clipFps', '60')));
@@ -68,7 +66,6 @@ export function Clipping() {
 
   const ff = st.data?.ffmpeg ?? null;
   const usable = (e: ClipEncoder) => e === 'copy' || ff?.encoders[e] === 'ok';
-  // Par défaut : la carte graphique (NVENC) dès qu'elle fonctionne vraiment, sinon le processeur (x264).
   useEffect(() => {
     if (!ff || encTouched) return;
     setCEnc(ff.encoders.h264_nvenc === 'ok' ? 'h264_nvenc' : 'libx264');

@@ -159,7 +159,6 @@ export function realDesktop(): Desktop {
   };
 }
 
-// ───────────── Aides pures ─────────────
 
 /** Échappe un texte pour SendKeys (caractères spéciaux entre accolades, retour à la ligne = Entrée). */
 export function escapeSendKeys(text: string): string {

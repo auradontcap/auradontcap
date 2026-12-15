@@ -93,7 +93,7 @@ describe('échantillon natif', () => {
     diskIO: { readBps: 10, writeBps: 20 }, net: { iface: 'Ethernet', rxBps: 1, txBps: 2 }, diskTemps: [{ name: 'NVMe', tempC: 39 }],
   };
   const fake = (nvidia: object | null) =>
-    ({ latest: () => ({ snap, nvidia }), status: () => ({ platform: true, probe: true, nvidia: !!nvidia, notes: [] }), running: true }) as unknown as NativeSource;
+    ({ latest: () => ({ snap, nvidia }), status: () => ({ platform: true, probe: true, nvidia: !!nvidia, notes: [] }), running: true, isLaptop: false, setThermalSuppressed: () => undefined }) as unknown as NativeSource;
 
   it('assemble des mesures réelles et dit d’où vient la température', async () => {
     const s = await collectSample(undefined, fake({ name: 'RTX', load: 20, tempC: 60, vramUsedMB: 1000, vramTotalMB: 8000, powerW: 90, fanPct: 40, coreMHz: 2000 }));
@@ -108,7 +108,7 @@ describe('échantillon natif', () => {
   });
   it('sans zone thermique : indisponible avec la raison, jamais une valeur par défaut', async () => {
     const n = { ...snap, thermal: [], diskTemps: null };
-    const s = await collectSample(undefined, { latest: () => ({ snap: n, nvidia: null }), status: () => ({ platform: true, probe: true, nvidia: false, notes: [] }), running: true } as unknown as NativeSource);
+    const s = await collectSample(undefined, { latest: () => ({ snap: n, nvidia: null }), status: () => ({ platform: true, probe: true, nvidia: false, notes: [] }), running: true, isLaptop: false, setThermalSuppressed: () => undefined } as unknown as NativeSource);
     expect(s.cpu.tempC.ok).toBe(false);
     expect(s.hw.ok).toBe(false);
   });
@@ -120,6 +120,34 @@ describe('cycle de vie de la sonde', () => {
     n.start();
     expect(n.running).toBe(false);
     expect(n.latest()).toBeNull();
+  });
+  it('ne relance PowerShell qu’une fois : pause = sonde endormie, reprise = simple réveil (pas de pic de CPU au retour)', async () => {
+    const { EventEmitter } = await import('node:events');
+    const spawned: string[] = [];
+    const writes: string[] = [];
+    const killed: string[] = [];
+    const fake = (cmd: string) => {
+      spawned.push(cmd);
+      const c = new EventEmitter() as unknown as { stdout: EventEmitter & { setEncoding: () => void }; stderr: EventEmitter; stdin: { write: (x: string) => void; end: () => void; on: () => void }; kill: () => void; on: EventEmitter['on'] };
+      c.stdout = Object.assign(new EventEmitter(), { setEncoding: () => undefined });
+      c.stderr = new EventEmitter();
+      c.stdin = { write: (x: string) => void writes.push(x), end: () => undefined, on: () => undefined };
+      c.kill = () => void killed.push(cmd);
+      return c;
+    };
+    const n = new NativeSource({ isWindows: true, spawn: fake as never, nvidiaPaths: ['smi'] });
+    n.setThermalSuppressed(false);
+    n.start();
+    expect(spawned.filter((x) => x === 'powershell.exe')).toHaveLength(1);
+    expect(writes).toHaveLength(1); // une mesure demandée (JSON des groupes à lire), aucune boucle active côté PowerShell
+    expect(JSON.parse(writes[0]!)).toMatchObject({ c: 1, g: 0, t: 1 });
+    n.stop(); // fenêtre réduite : plus de mesure, nvidia-smi coupé, sonde conservée
+    expect(killed).toEqual(['smi']);
+    n.start(); // retour de la fenêtre
+    expect(spawned.filter((x) => x === 'powershell.exe')).toHaveLength(1);
+    expect(writes.length).toBe(2);
+    n.dispose();
+    expect(killed).toContain('powershell.exe');
   });
   it('l’échantillonneur démarre la sonde à l’abonnement et l’arrête au dernier désabonnement', () => {
     const ev: boolean[] = [];

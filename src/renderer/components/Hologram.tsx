@@ -155,7 +155,6 @@ export function Hologram2D({ state }: { state: HoloState }) {
     let energy = 0;
     let lastDraw = 0;
     let drawn = false;
-    // Couche statique (halo + anneaux du socle) dessinée UNE fois, puis simplement recopiée à chaque image.
     let base: HTMLCanvasElement | null = null;
     const buildBase = () => {
       if (W < 10 || H < 10) return;
@@ -167,8 +166,6 @@ export function Hologram2D({ state }: { state: HoloState }) {
       const R = Math.min(W * 0.36, H * 0.3);
       const cx = W / 2;
       const baseY = H * 0.44 + R * 1.38;
-      // Halo étiré vers le haut ; vers le bas, son étirement est limité pour qu'il s'éteigne AVANT le bord du canevas
-      // (pas de coupure visible, et aucun masque CSS à recalculer à chaque image).
       const lowerK = Math.max(0.3, Math.min(1.9, (H - baseY - 2) / (R * 1.25)));
       for (const [y0, y1, k] of [[0, baseY, 1.9], [baseY, H, lowerK]] as const) {
         g.save();
@@ -197,7 +194,6 @@ export function Hologram2D({ state }: { state: HoloState }) {
     };
 
     const resize = () => {
-      // Plafond à 1,25 : le rendu est un halo doux, la résolution Retina coûte cher pour rien.
       dpr = Math.min(1.25, window.devicePixelRatio || 1);
       W = canvas.clientWidth;
       H = canvas.clientHeight;
@@ -216,8 +212,6 @@ export function Hologram2D({ state }: { state: HoloState }) {
         last = now;
         return;
       }
-      // Économie de processeur : fenêtre sans focus (ex. pendant un jeu) = animation à l'arrêt (une image suffit),
-      // sinon ~20 images/s au repos et 30 images/s quand l'assistant travaille.
       const active = stateRef.current !== 'idle';
       if (!document.hasFocus() && drawn) {
         last = now;
@@ -253,14 +247,12 @@ export function Hologram2D({ state }: { state: HoloState }) {
         : st === 'listening' ? 1 + 0.012 * Math.sin(now * 0.002) + 0.06 * holoSignal.mic
         : 1 + 0.012 * Math.sin(now * 0.002);
 
-      // Faisceau de projection + socle : couche prérendue (voir buildBase)
       if (base) {
         ctx.globalAlpha = flicker;
         ctx.drawImage(base, 0, 0, W, H);
         ctx.globalAlpha = 1;
       }
 
-      // Impulsions pendant la parole
       if (energy > 0.02 && (st === 'speaking' || st === 'listening')) {
         for (let k = 0; k < 3; k++) {
           const ph = (now * 0.0008 + k / 3) % 1;
@@ -273,7 +265,6 @@ export function Hologram2D({ state }: { state: HoloState }) {
         }
       }
 
-      // Projection du modèle 3D
       const ca = Math.cos(angle);
       const sa = Math.sin(angle);
       const tilt = 0.2;
@@ -296,7 +287,6 @@ export function Hologram2D({ state }: { state: HoloState }) {
         sc[i] = b;
       }
 
-      // Arêtes, regroupées par profondeur pour limiter les changements d'état du contexte
       const buckets: number[][] = [[], [], [], []];
       for (let e = 0; e < model.edges.length; e++) {
         const [a, b] = model.edges[e]!;
@@ -316,13 +306,11 @@ export function Hologram2D({ state }: { state: HoloState }) {
         ctx.stroke();
       }
 
-      // Nœuds lumineux
       for (let i = 0; i < n; i++) {
         const p = model.pts[i]!;
         const r = (p.inner ? 9 : 7) * (0.5 + sc[i]! * 0.6) * (R / 170);
         ctx.globalAlpha = Math.min(1, sc[i]! * flicker);
         if (sc[i]! < 0.55 && !p.inner) {
-          // nœuds de l'arrière : simple point (bien moins coûteux qu'un halo, invisible à l'œil)
           ctx.fillStyle = `rgb(${A})`;
           ctx.fillRect(sx[i]! - 1, sy[i]! - 1, 2, 2);
         } else {
@@ -331,7 +319,6 @@ export function Hologram2D({ state }: { state: HoloState }) {
       }
       ctx.globalAlpha = 1;
 
-      // Particules qui montent depuis le socle
       if (!reduce && holoQuality() !== 'off') {
         for (let i = 0; i < 20; i++) {
           const seed = i * 97.13;

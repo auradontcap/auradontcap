@@ -1,7 +1,7 @@
-
-
-
-
+/**
+ * Inventaire matériel : tout ce que Windows déclare réellement (processeur, carte mère, barrettes, GPU, disques,
+ * réseau, écrans, batterie, périphériques). Script constant, lecture seule.
+ */
 export const INVENTORY_SCRIPT = `
 $o=[ordered]@{}
 $o.cpu=@(Get-CimInstance Win32_Processor | ForEach-Object { @{ name=$_.Name.Trim(); vendor=$_.Manufacturer; cores=$_.NumberOfCores; threads=$_.NumberOfLogicalProcessors; maxMHz=$_.MaxClockSpeed; socket=$_.SocketDesignation; l2KB=$_.L2CacheSize; l3KB=$_.L3CacheSize } })
@@ -19,9 +19,9 @@ $o.devices=@(Get-PnpDevice -PresentOnly | Where-Object { $_.FriendlyName -and $_
 $o | ConvertTo-Json -Compress -Depth 5
 `;
 
-
+/** Classes de périphériques que l'utilisateur peut activer/désactiver ici (jamais le cœur du PC : écran, disque, clavier, processeur…). */
 export const TOGGLABLE_CLASSES = new Set(['Bluetooth', 'Camera', 'Image', 'MEDIA', 'Net', 'Printer', 'Biometric', 'Modem', 'WPD']);
-
+/** Classes affichées dans l'inventaire (le reste n'est que du bruit : volumes, pilotes logiciels…). */
 const SHOWN_CLASSES = new Set(['USB', 'Keyboard', 'Mouse', 'HIDClass', 'Monitor', 'MEDIA', 'Bluetooth', 'Camera', 'Image', 'Printer', 'PrintQueue', 'Net', 'DiskDrive', 'Display', 'Ports', 'WPD', 'XboxComposite', 'Biometric', 'Modem', 'Battery', 'Processor', 'System', 'SCSIAdapter', 'HDC']);
 
 export interface HwInventory {
@@ -65,7 +65,7 @@ export function normalizeInventory(raw: unknown): HwInventory {
   };
 }
 
-
+/** Un identifiant d'instance PnP ne contient que des caractères sûrs (lettres, chiffres, \ & _ - . { } espace). */
 export const PNP_ID = /^[\w\\&.{}\- ]{3,300}$/;
 
 export const DEVICE_LOOKUP_SCRIPT = `Get-PnpDevice -InstanceId $env:AURA_DEV -ErrorAction Stop | Select-Object @{n='id';e={$_.InstanceId}},@{n='name';e={$_.FriendlyName}},@{n='cls';e={[string]$_.Class}},@{n='status';e={[string]$_.Status}} | ConvertTo-Json -Compress`;

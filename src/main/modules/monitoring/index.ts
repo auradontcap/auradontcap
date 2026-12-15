@@ -5,6 +5,7 @@ import type { AlertRule, MetricsSample, ProcessInfo } from '../../../shared/type
 import { JsonStore } from '../../core/store';
 import type { Registry } from '../../core/registry';
 import { DEFAULT_RULES, evaluateAlerts } from './alerts';
+import { needsFor, type Needs, ALL_NEEDS } from './needs';
 import { collectSample, collectStatic, summarizeForAi } from './collector';
 import { DEFAULT_LHM_URL, LhmClient, isLoopbackUrl } from './lhm';
 import { Sampler } from './sampler';
@@ -15,25 +16,27 @@ import { existsSync } from 'node:fs';
 import { applyLhmConfig, isLhmExe, launchLhm } from './lhmLaunch';
 
 export interface MonitoringDeps {
-  
+  /** Exécuteur PowerShell (injectable pour les tests). */
   run?: (script: string, env?: Record<string, string>) => Promise<string>;
   openDeviceManager?: () => void;
 }
 
 export interface MonitoringApi {
-  
+  /** Résumé textuel des mesures actuelles, pour le contexte envoyé à l'IA (à la demande de l'utilisateur). */
   getSystemContext: () => Promise<string>;
-  
+  /** Reçoit chaque mesure (utilisé par les automatisations). Renvoie la fonction de désabonnement. */
   addSampleListener: (cb: (s: MetricsSample) => void) => () => void;
-  
+  /** Demande / libère l'échantillonnage pour un consommateur interne. */
   subscribe: (id: string) => void;
   unsubscribe: (id: string) => void;
-  
+  /** Rythme d'échantillonnage en ms (0 = pause) : ralenti quand la fenêtre est réduite ou qu'un jeu tourne. */
   setPace: (ms: number) => void;
-  
+  /** Chemins des exécutables en cours (sonde PowerShell déjà chargée, sans nouveau processus). */
+  processPaths: () => Promise<string[]>;
+  /** Processus portant exactement ce nom (insensible à la casse), hors processus protégés. */
   findProcesses: (name: string) => Promise<{ pid: number; name: string }[]>;
   killPid: (pid: number) => void;
-  
+  /** Au démarrage de l'application : lance LibreHardwareMonitor en arrière-plan si l'utilisateur l'a demandé. */
   startLhmIfWanted: () => Promise<void>;
 }
 
@@ -46,7 +49,8 @@ export function registerMonitoringModule(reg: Registry, deps: MonitoringDeps = {
 
   const listeners = new Set<(s: MetricsSample) => void>();
   const native = new NativeSource();
-  const sampler = new Sampler(() => collectSample(() => lhm.read(), native), (s) => {
+  let needs: Needs = ALL_NEEDS;
+  const sampler = new Sampler(() => collectSample(() => lhm.read(), native, () => needs), (s) => {
     emit('mon:sample', s);
     for (const l of listeners) {
       try {
@@ -60,20 +64,33 @@ export function registerMonitoringModule(reg: Registry, deps: MonitoringDeps = {
       emit('mon:alert', a);
     }
   }, 1000, 900, (active) => (active ? native.start() : native.stop()));
+  /** Recalcule les sondes utiles d'après les pages abonnées et les alertes actives ; coupe celles qui ne servent plus. */
+  const recompute = (): void => {
+    needs = needsFor(sampler.ids(), rules.get().rules);
+    native.setNeeds(needs);
+  };
+  const subscribe = (id: string): void => {
+    sampler.subscribe(id);
+    recompute();
+  };
+  const unsubscribe = (id: string): void => {
+    sampler.unsubscribe(id);
+    recompute();
+  };
   reg.onDispose(() => {
     sampler.stop();
-    native.stop();
+    native.dispose();
   });
 
   let staticCache: Awaited<ReturnType<typeof collectStatic>> | null = null;
 
   reg.handle('mon:static', null, async () => (staticCache ??= await collectStatic()));
   reg.handle('mon:subscribe', z.object({ id: z.string().max(80) }), ({ id }) => {
-    sampler.subscribe(id);
+    subscribe(id);
     return true;
   });
   reg.handle('mon:unsubscribe', z.object({ id: z.string().max(80) }), ({ id }) => {
-    sampler.unsubscribe(id);
+    unsubscribe(id);
     return true;
   });
   reg.handle('mon:history', null, () => sampler.getHistory());
@@ -81,7 +98,6 @@ export function registerMonitoringModule(reg: Registry, deps: MonitoringDeps = {
 
   reg.handle('hw:inventory', null, async () => normalizeInventory(JSON.parse((await run(INVENTORY_SCRIPT)).trim() || '{}')));
   reg.handle('hw:device:set', z.object({ id: z.string().regex(PNP_ID), enable: z.boolean() }), async ({ id, enable }) => {
-    // Le périphérique est relu côté principal : on n'agit que sur un composant réel, d'une classe autorisée.
     const raw = (await run(DEVICE_LOOKUP_SCRIPT, { AURA_DEV: id })).trim();
     const dev = raw ? (JSON.parse(raw) as { name?: string; cls?: string }) : null;
     if (!dev?.cls) throw new Error('Périphérique introuvable.');
@@ -173,6 +189,7 @@ export function registerMonitoringModule(reg: Registry, deps: MonitoringDeps = {
       rules.update((d) => {
         d.rules = next;
       });
+      recompute();
       return next;
     },
   );
@@ -190,7 +207,6 @@ export function registerMonitoringModule(reg: Registry, deps: MonitoringDeps = {
 
   reg.handle('mon:process:kill', z.object({ pid: z.number().int().positive(), name: z.string().max(260) }), async ({ pid, name }) => {
     if (pid <= 4 || pid === process.pid) throw new Error('Ce processus ne peut pas être arrêté depuis AURADONTCAP.');
-    // Le nom est revérifié côté principal : on n'arrête que le processus réellement affiché à l'utilisateur.
     const current = (await si.processes()).list.find((p) => p.pid === pid);
     if (!current || current.name !== name) throw new Error('Le processus a changé ou n’existe plus : actualisez la liste.');
     const ok = await confirm({
@@ -220,14 +236,18 @@ export function registerMonitoringModule(reg: Registry, deps: MonitoringDeps = {
         logger.warn('monitoring', `LibreHardwareMonitor non lancé (UAC refusé ou programme introuvable) : ${e instanceof Error ? e.message : String(e)}`);
       }
     },
-    getSystemContext: async () => summarizeForAi(sampler.last() ?? (await collectSample(() => lhm.read(), native))),
+    getSystemContext: async () => {
+      const l = sampler.last();
+      return summarizeForAi(l && Date.now() - l.t < 10_000 && l.disks.length && l.gpu.ok ? l : await collectSample(() => lhm.read(), native, () => ALL_NEEDS));
+    },
     addSampleListener: (cb) => {
       listeners.add(cb);
       return () => void listeners.delete(cb);
     },
-    setPace: (ms) => sampler.setPace(ms),
-    subscribe: (id) => sampler.subscribe(id),
-    unsubscribe: (id) => sampler.unsubscribe(id),
+    setPace: (ms) => { native.setPace(ms); sampler.setPace(ms); },
+    subscribe,
+    unsubscribe,
+    processPaths: () => native.processPaths(),
     findProcesses: async (name) => {
       const n = name.toLowerCase();
       return (await si.processes()).list.filter((p) => p.pid > 4 && p.pid !== process.pid && p.name.toLowerCase() === n).map((p) => ({ pid: p.pid, name: p.name }));

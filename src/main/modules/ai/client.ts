@@ -169,7 +169,6 @@ async function post(url: string, headers: Record<string, string>, body: unknown,
 export async function chatStream(o: ChatOptions): Promise<{ inputTokens?: number; outputTokens?: number }> {
   const { provider: p, apiKey, model, signal, idleMs } = o;
   const retry: RetryOpts = { onRetry: o.onRetry, baseMs: o.retryBaseMs };
-  // Les fournisseurs refusent les messages vides (ex. une réponse interrompue plus tôt) : on ne les envoie pas.
   const messages = o.messages.filter((m) => m.content.trim().length > 0);
   let chunks = 0;
   const onChunk = (t: string) => {
@@ -217,7 +216,6 @@ export async function chatStream(o: ChatOptions): Promise<{ inputTokens?: number
         contents: messages
           .filter((m) => m.role !== 'system')
           .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-        // Les modèles Gemini à raisonnement comptent leur réflexion dans la limite : on garde une marge pour qu'il reste de la place pour la réponse.
         generationConfig: { temperature: p.params.temperature, maxOutputTokens: Math.max(p.params.maxTokens, 8192) },
       }, signal, idleMs, retry);
     if (!res.ok) throw await httpError(res);
@@ -236,7 +234,6 @@ export async function chatStream(o: ChatOptions): Promise<{ inputTokens?: number
       const cand = ev.candidates?.[0];
       if (cand?.finishReason) finish = cand.finishReason;
       const content = cand?.content as { parts?: { text?: string; thought?: boolean }[] } | undefined;
-      // Les « pensées » internes des modèles à raisonnement ne sont pas la réponse.
       const text = content?.parts?.filter((x) => !x.thought).map((x) => x.text ?? '').join('') ?? '';
       if (text) onChunk(text);
       if (ev.usageMetadata) {
@@ -252,7 +249,6 @@ export async function chatStream(o: ChatOptions): Promise<{ inputTokens?: number
     return usage;
   }
 
-  // Protocole compatible OpenAI (OpenAI, DeepSeek, Mistral, Groq, OpenRouter, Hugging Face, Ollama, LM Studio…)
   const res = await post(`${base}/chat/completions`, headers, {
       model,
       messages,

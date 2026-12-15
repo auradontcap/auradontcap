@@ -45,10 +45,8 @@ export function Launcher() {
     return (d.data?.games ?? []).filter((g) => !g.hidden && (!n || g.name.toLowerCase().includes(n)) && (!src || (src === 'fav' ? g.favorite : g.source === src)));
   }, [d.data, q, src]);
 
-  // Première ouverture : analyse automatique (lecture seule) tant que rien n'a jamais été analysé.
   useEffect(() => {
     if (d.data && d.data.report === null) void run(() => call('game:scan', {}));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.data === null]);
 
   const pick = async () => {

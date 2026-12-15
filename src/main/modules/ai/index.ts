@@ -182,7 +182,6 @@ export function registerAiModule(
     }
   });
 
-  // Test réel d'un modèle : envoie un court message fixe et mesure la réponse. Consigné dans le journal des données envoyées.
   reg.handle('ai:providers:probe', z.object({ id: z.string(), modelId: z.string().min(1).max(200) }), async ({ id, modelId }) => {
     const p = find(id);
     const t0 = Date.now();
@@ -307,7 +306,6 @@ export function registerAiModule(
         } catch (e) {
           const message = ac.signal.aborted ? 'Interrompu' : e instanceof Error ? e.message : String(e);
           if (!ac.signal.aborted) noteError(provider.id, message);
-          // Repli : même fournisseur, autre modèle, seulement si rien n'a encore été reçu (jamais de réponse mélangée).
           if (allowFallback && words === 0 && !ac.signal.aborted && OVERLOAD.test(message)) {
             const others = (await allModels(false)).filter((m) => m.providerId === provider.id && m.id !== model);
             const alt = resolveModel(req.task, { overrides: {}, autoSelect: true }, [provider], others);
@@ -395,7 +393,6 @@ export function registerAiModule(
       const rec = (d.caps[capKey(i.providerId, i.modelId)] ??= {});
       rec.declared = { ...rec.declared };
       for (const [k, v] of Object.entries(i.caps)) if (allowed.has(k)) (rec.declared as Record<string, boolean>)[k] = v;
-      // Un réglage manuel de l'entrée image remplace un ancien résultat de test : il faut retester pour le confirmer.
       if ('imageIn' in i.caps || 'vision' in i.caps) delete rec.tested;
     });
     logger.audit('ai', `Capacités réglées : ${i.modelId} (${Object.keys(i.caps).join(', ')})`);
@@ -408,7 +405,6 @@ export function registerAiModule(
   });
   reg.handle('ai:vision:status', null, () => visionStatus());
 
-  // Diagnostic réel : clé → accès au fournisseur → modèle présent → vraie image envoyée → réponse vérifiée (→ appel d'outil).
   reg.handle('ai:vision:test', z.object({ providerId: z.string(), modelId: z.string().min(1).max(200) }), async ({ providerId, modelId }) => {
     const p = find(providerId);
     type Step = { id: string; label: string; ok: boolean | null; detail: string };
@@ -418,7 +414,6 @@ export function registerAiModule(
     const t0 = Date.now();
     const key = keyOf(p);
     const finish = (image?: boolean, tools?: boolean) => {
-      // Seules les pannes qui prouvent l'état du modèle (image) sont mémorisées ; une panne réseau ou de clé n'invalide rien.
       const definitive = cause === 'ok' || cause === 'no-image-support' || cause === 'wrong-answer';
       state.update((d) => {
         d.caps ??= {};

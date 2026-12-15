@@ -32,7 +32,6 @@ export class Engine {
 
   private cooled(rule: AutoRule, at: number): boolean {
     const last = this.last.get(rule.id) ?? rule.lastRun;
-    // Jamais exécutée : aucun délai à respecter.
     return last === null || last === undefined || at - last >= effectiveCooldownMs(rule);
   }
 
@@ -67,7 +66,6 @@ export class Engine {
         const sched = new Date(now);
         sched.setHours(h ?? 0, m ?? 0, 0, 0);
         const late = t - sched.getTime();
-        // Exécutée dans les 10 minutes après l'heure prévue, une seule fois par jour ; jamais « en rattrapage » plus tard.
         if (tr.days.includes(now.getDay()) && late >= 0 && late < 10 * 60_000 && this.daily.get(r.id) !== dayKey(now)) {
           this.daily.set(r.id, dayKey(now));
           this.markRun(r.id, t);

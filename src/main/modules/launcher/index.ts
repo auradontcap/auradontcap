@@ -112,7 +112,6 @@ export function registerLauncherModule(reg: Registry, deps: LauncherDeps): Launc
 
   reg.handle('game:remove', z.object({ id: z.string() }), ({ id }) => {
     const g = find(id);
-    // Un jeu détecté ne peut pas être supprimé d'ici (il est installé) : on le masque. Aucun fichier du jeu n'est touché.
     if (g.source === 'manual') store.update((d) => void (d.manual = d.manual.filter((x) => x.id !== id)));
     else touch(id, (m) => void (m.hidden = true));
     return true;

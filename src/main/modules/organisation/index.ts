@@ -105,7 +105,6 @@ export function registerOrganisationModule(reg: Registry, deps: { notify?: (titl
     store.update((d) => {
       const ex = i.id ? d.events.find((e) => e.id === i.id) : undefined;
       if (ex) {
-        // Un événement modifié (date ou rappel) peut de nouveau être notifié.
         Object.assign(ex, { title: i.title, start: i.start, end: i.end, place: i.place, detail: i.detail, remindMin: i.remindMin, notified: false });
         out = ex;
       } else {

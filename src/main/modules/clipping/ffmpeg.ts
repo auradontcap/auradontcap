@@ -133,7 +133,6 @@ export interface CaptureSource {
 export function captureInput(src: CaptureSource): string[] {
   const out: string[] = [];
   if (src.platform === 'win32' && src.gpuCapture) out.push('-f', 'lavfi', '-i', `ddagrab=output_idx=0:framerate=${src.fps}:draw_mouse=1`);
-  // thread_queue_size : seulement sur les entrées qui le gèrent (gdigrab, dshow) ; le filtre lavfi/ddagrab le refuse.
   else if (src.platform === 'win32') out.push('-thread_queue_size', '1024', '-f', 'gdigrab', '-framerate', String(src.fps), '-draw_mouse', '1', '-i', 'desktop');
   else out.push('-f', 'x11grab', '-framerate', String(src.fps), '-i', src.display ?? process.env.DISPLAY ?? ':0');
   if (src.audioDevice && src.platform === 'win32') out.push('-thread_queue_size', '1024', '-rtbufsize', '256M', '-f', 'dshow', '-i', `audio=${src.audioDevice}`);

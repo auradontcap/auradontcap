@@ -48,7 +48,6 @@ beforeAll(async () => {
         counts.badreq = (counts.badreq ?? 0) + 1;
         return void (res.writeHead(400, { 'content-type': 'application/json' }), res.end('{"error":{"message":"bad"}}'));
       }
-      // Cas réels de fournisseurs : silence, réponse vide épuisée par la réflexion, blocage, erreur dans le flux, pensées internes.
       if (req.url?.startsWith('/gemini/models/silent:')) return void res.writeHead(200, { 'content-type': 'text/event-stream' }); // ne finit jamais
       if (req.url?.startsWith('/gemini/models/thinking:'))
         return sse([JSON.stringify({ candidates: [{ content: { role: 'model' }, finishReason: 'MAX_TOKENS' }], usageMetadata: { thoughtsTokenCount: 8000 } })]);

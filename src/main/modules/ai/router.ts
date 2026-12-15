@@ -66,7 +66,6 @@ export function resolveModel(
     const hit = candidates.filter((m) => re.test(m.id)).sort(newestFirst)[0];
     if (hit) return { providerId: hit.providerId, modelId: hit.id, reason: `sélection automatique (${task})` };
   }
-  // Repli : un modèle par défaut défini, sinon le premier modèle utilisable.
   for (const p of providers) {
     if (p.enabled && p.defaultModel) return { providerId: p.id, modelId: p.defaultModel, reason: 'repli : modèle par défaut' };
   }

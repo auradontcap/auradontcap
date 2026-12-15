@@ -1,9 +1,9 @@
 import type { MetricsSample } from '../../../shared/types';
 
-
-
-
-
+/**
+ * Échantillonneur à abonnement : aucune mesure n'est faite tant qu'aucune page
+ * (Tableau de bord, Monitoring) ne l'a demandée. Le logiciel reste léger au repos.
+ */
 export class Sampler {
   private timer: NodeJS.Timeout | null = null;
   private subs = new Set<string>();
@@ -15,7 +15,7 @@ export class Sampler {
     private onSample: (s: MetricsSample) => void,
     private intervalMs = 2000,
     private maxHistory = 900,
-    
+    /** Appelé quand l'échantillonnage démarre (true) ou s'arrête (false) : sert à ne lancer les sondes que si nécessaire. */
     private onState?: (active: boolean) => void,
   ) {}
   private wasActive = false;
@@ -27,7 +27,7 @@ export class Sampler {
     }
   }
 
-  
+  /** Rythme courant en ms ; 0 = en pause (fenêtre réduite, jeu en cours…). */
   private pace = 0;
   private paceInit = false;
 
@@ -40,7 +40,7 @@ export class Sampler {
     this.schedule(true);
   }
 
-  
+  /** Change le rythme sans arrêter les abonnés : 0 met en pause, sans perdre l'historique. */
   setPace(ms: number): void {
     this.pace = ms;
     this.paceInit = true;
@@ -58,7 +58,7 @@ export class Sampler {
     this.clear(true);
     if (this.subs.size === 0 || this.pace <= 0) return this.notify();
     this.timer = setInterval(() => void this.tick(), this.pace);
-    this.notify(); 
+    this.notify(); // les sondes démarrent avant la première mesure
     if (immediate) void this.tick();
   }
 
@@ -76,10 +76,15 @@ export class Sampler {
       if (this.history.length > this.maxHistory) this.history.shift();
       this.onSample(s);
     } catch {
-      
+      /* une mesure ratée est simplement ignorée */
     } finally {
       this.busy = false;
     }
+  }
+
+  /** Identifiants des pages abonnées (sert à déduire les sondes utiles). */
+  ids(): string[] {
+    return [...this.subs];
   }
 
   last(): MetricsSample | null {

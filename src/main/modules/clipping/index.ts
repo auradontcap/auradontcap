@@ -174,7 +174,6 @@ export function registerClippingModule(reg: Registry, deps: ClippingDeps): void 
       void (async () => {
         let remuxErr: string | null = null;
         if (ok && opt.remuxFrom) {
-          // Enregistrement : le MPEG-TS devient un MP4 par simple copie (aucun ré-encodage).
           if (await isFile(opt.remuxFrom)) {
             const r = await run(bin, buildRemuxArgs(opt.remuxFrom, job.output), 600_000);
             if (r.code !== 0) remuxErr = `${r.err.trim().split('\n').slice(-2).join(' ') || 'Assemblage du MP4 impossible.'} (enregistrement brut conservé : ${opt.remuxFrom})`;
@@ -208,7 +207,6 @@ export function registerClippingModule(reg: Registry, deps: ClippingDeps): void 
       } else p.kill();
     });
 
-  // ── handlers ──
   const statusNow = (): ClipStatus => {
     const rec = recording ? jobs().find((j) => j.id === recording!.jobId) : undefined;
     return {
@@ -352,7 +350,6 @@ export function registerClippingModule(reg: Registry, deps: ClippingDeps): void 
     const want = Math.min(segs.length, Math.ceil(Math.min(seconds, r.bufferSec) / SEGMENT_SEC) + 1);
     if (want < 2) throw new Error('Le tampon est encore presque vide : attends quelques secondes.');
     const chosen = segs.slice(-want);
-    // Copie instantanée des segments : le tampon continue d'écraser les anciens pendant l'assemblage.
     const snap = join(r.dir, `snap_${Date.now()}`);
     await mkdir(snap);
     const copies: string[] = [];
@@ -384,7 +381,6 @@ export function registerClippingModule(reg: Registry, deps: ClippingDeps): void 
     proc.stderr?.on('data', (b: Buffer) => void (err = (err + b.toString()).slice(-1500)));
     proc.on('close', (code) => {
       if (replay?.proc === proc) {
-        // Arrêt inattendu : on le dit, on ne fait pas semblant que le tampon tourne.
         logger.warn('clipping', `Tampon de rediffusion arrêté (code ${code}) : ${err.trim().split('\n').slice(-2).join(' ')}`);
         deps.notify('Tampon de rediffusion arrêté', err.trim().split('\n').pop() ?? `Code ${code}`);
         unhotkey();

@@ -64,7 +64,6 @@ export class JsonStore<T extends object> {
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
     writeFileSync(tmp, JSON.stringify(this.data, null, 2), 'utf8');
-    // Dernière version saine conservée avant d'être remplacée.
     if (existsSync(this.file)) {
       try {
         copyFileSync(this.file, this.file + '.bak');

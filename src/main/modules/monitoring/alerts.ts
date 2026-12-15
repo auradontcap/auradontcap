@@ -9,7 +9,7 @@ export const DEFAULT_RULES: AlertRule[] = [
   { id: 'disk-use', metric: 'disk.usePct', threshold: 90, enabled: true },
 ];
 
-
+/** Valeur mesurée pour une métrique, ou null si le capteur est indisponible (aucune alerte dans ce cas). */
 export function metricValue(s: MetricsSample, metric: AlertRule['metric']): number | null {
   switch (metric) {
     case 'cpu.load':
@@ -27,7 +27,7 @@ export function metricValue(s: MetricsSample, metric: AlertRule['metric']): numb
   }
 }
 
-
+/** Évalue les règles. `lastFired` impose un délai entre deux alertes identiques. */
 export function evaluateAlerts(
   s: MetricsSample,
   rules: AlertRule[],

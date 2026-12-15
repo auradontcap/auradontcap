@@ -148,7 +148,6 @@ describe('LhmClient (serveur simulé)', () => {
     expect(smp.cpu.tempC).toEqual({ ok: true, value: 58 });
     expect(smp.cpu.powerW).toEqual({ ok: true, value: 47.3 });
     expect(smp.hw.ok && smp.hw.value.storage.length).toBe(2);
-    // le GPU vient de LibreHardwareMonitor quand Windows ne le détecte pas (cas de ce bac à sable)
     if (smp.gpu.ok) expect(smp.gpu.value.tempC).toBe(49);
   }, 30000);
   it('sans LibreHardwareMonitor, la mesure reste honnête (indisponible + raison)', async () => {

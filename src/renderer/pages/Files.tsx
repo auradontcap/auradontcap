@@ -60,7 +60,6 @@ export function Files() {
       const first = start ?? p.find((x) => x.name === 'Documents')?.path ?? p[0]?.path;
       if (first) void go(first);
     }).catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pickFolder = async () => {

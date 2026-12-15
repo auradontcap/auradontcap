@@ -124,7 +124,6 @@ export function HologramGL({ state, onFail }: { state: HoloState; onFail: () => 
       return;
     }
     const G = gl;
-    // Rendu logiciel (pas de vraie carte graphique) : WebGL tournerait sur le processeur, on ralentit donc fortement.
     const dbg = G.getExtension('WEBGL_debug_renderer_info');
     const rendererName = dbg ? String(G.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     const soft = /swiftshader|llvmpipe|software|basic render/i.test(rendererName);
@@ -170,7 +169,6 @@ export function HologramGL({ state, onFail }: { state: HoloState; onFail: () => 
       const R = Math.min(W * 0.36, H * 0.3);
       return { R, cx: W / 2, cy: H * 0.44, baseY: H * 0.44 + R * 1.38 };
     };
-    // Couche statique : halo + anneaux du socle (dessinée une fois ; seul son scintillement est animé par le CSS)
     const paintBase = () => {
       baseC.width = Math.max(1, Math.round(W * dpr));
       baseC.height = Math.max(1, Math.round(H * dpr));
@@ -219,7 +217,6 @@ export function HologramGL({ state, onFail }: { state: HoloState; onFail: () => 
       if (ctxLost || document.hidden || W < 10 || H < 10) { last = now; return; }
       const st = stateRef.current;
       const q = holoQuality();
-      // Sans focus (jeu en cours) : on fige l'image, zéro travail.
       if (!document.hasFocus() && drawn) { last = now; return; }
       if (q === 'off' && drawn && st === 'idle') { last = now; return; }
       if (now - lastDraw < (soft ? 100 : 14)) return; // ≈ 60 images/s ; 10 seulement si le rendu est logiciel (processeur)
@@ -257,18 +254,15 @@ export function HologramGL({ state, onFail }: { state: HoloState; onFail: () => 
         G.uniform1f(loc(p, 'uSa'), Math.sin(angle));
         G.uniform1f(loc(p, 'uFlick'), flick);
       };
-      // arêtes
       common(pLine); model3d(pLine);
       G.uniform1f(loc(pLine, 'uEnergy'), energy);
       attr(pLine, 'aPos', bLines, 3);
       G.drawArrays(G.LINES, 0, model.edges.length * 2);
-      // nœuds
       common(pPoint); model3d(pPoint);
       G.uniform1f(loc(pPoint, 'uScan'), Math.sin(now * 0.0021) * 0.85);
       G.uniform1f(loc(pPoint, 'uThink'), st === 'thinking' ? 1 : 0);
       attr(pPoint, 'aPos', bPts, 4);
       G.drawArrays(G.POINTS, 0, N);
-      // particules
       if (!reduce && q !== 'off' && !soft) {
         common(pPart);
         G.uniform1f(loc(pPart, 'uBase'), baseY);
@@ -276,7 +270,6 @@ export function HologramGL({ state, onFail }: { state: HoloState; onFail: () => 
         attr(pPart, 'aP', bParts, 2);
         G.drawArrays(G.POINTS, 0, NP);
       }
-      // impulsions pendant la parole / l'écoute : petit canevas 2D, seulement quand c'est actif
       const wantFx = energy > 0.02 && (st === 'speaking' || st === 'listening');
       if (wantFx) {
         fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -306,7 +299,6 @@ export function HologramGL({ state, onFail }: { state: HoloState; onFail: () => 
       canvas.removeEventListener('webglcontextlost', onLost);
       G.getExtension('WEBGL_lose_context')?.loseContext();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

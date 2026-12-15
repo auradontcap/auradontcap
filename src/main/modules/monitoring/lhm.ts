@@ -1,10 +1,10 @@
 import type { HwSensors, Reading } from '../../../shared/types';
 
-
-
-
-
-
+/**
+ * Intégration LibreHardwareMonitor via son « Remote Web Server » (Options › Remote Web Server › Run).
+ * Il expose l'arbre des capteurs en JSON sur http://127.0.0.1:8085/data.json. Rien n'est installé ni modifié :
+ * AURADONTCAP se contente de lire ce que l'utilisateur a choisi d'exposer, uniquement en local.
+ */
 
 export const DEFAULT_LHM_URL = 'http://127.0.0.1:8085/data.json';
 
@@ -26,7 +26,7 @@ export interface LhmParsed {
   hw: HwSensors;
 }
 
-
+/** Seules les adresses de bouclage sont acceptées : AURADONTCAP ne contacte jamais une machine distante pour ça. */
 export function isLoopbackUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
@@ -36,7 +36,7 @@ export function isLoopbackUrl(raw: string): boolean {
   }
 }
 
-
+/** « 45,0 °C », « 1 234 RPM », « 12.5 W » → nombre. Gère la virgule décimale et les espaces insécables. */
 export function parseValue(s: string | undefined): number | null {
   if (!s) return null;
   const m = /-?\d+(?:[   ]\d{3})*(?:[.,]\d+)?/.exec(s);
@@ -136,10 +136,10 @@ export function parseLhm(root: LhmNode): LhmParsed {
 
 const HELP = 'Lancez LibreHardwareMonitor en administrateur puis activez Options › Remote Web Server › Run.';
 
-
-
-
-
+/**
+ * Client avec « disjoncteur » : après un échec, on ne réessaie qu'au bout de 15 s,
+ * pour que la boucle de mesure (2 s) ne soit pas ralentie quand LibreHardwareMonitor n'est pas lancé.
+ */
 export class LhmClient {
   private failedAt = 0;
   private lastReason = '';

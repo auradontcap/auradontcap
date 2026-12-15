@@ -230,7 +230,6 @@ function createWindow(reg: Registry): void {
     },
   });
 
-  // Aucune navigation hors de l'application, aucune fenêtre secondaire.
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);

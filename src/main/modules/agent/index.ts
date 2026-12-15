@@ -340,7 +340,6 @@ export function registerAgentModule(reg: Registry, deps: AgentDeps): AgentApi {
     z.object({ goal: z.string().trim().min(3).max(1000), mode: z.enum(['auto', 'vision', 'ui']).optional(), maxSteps: z.number().int().min(1).max(40).optional(), target: z.object({ providerId: z.string(), modelId: z.string() }).optional() }),
     async (i) => {
       if (current || starting) throw new Error('Un agent est déjà en cours.');
-      // Lancement en arrière-plan : la progression arrive par les événements « agent:event ».
       void run(i).catch((e: unknown) => {
         send({ kind: 'end', runId: 'x', ok: false, text: e instanceof Error ? e.message : String(e) });
       });
@@ -395,7 +394,6 @@ export function registerAgentModule(reg: Registry, deps: AgentDeps): AgentApi {
       if (b) throw new Error(`BLOQUE : ${b}`);
       return u;
     };
-    // Réessaie quelques secondes : l'arbre d'accessibilité d'une application (Discord…) se remplit après le premier accès.
     const waitFor = async (name: string, present: boolean, tries: number): Promise<{ ok: boolean; u: UiSnap; el: UiElement | null }> => {
       let u = await snap();
       for (let t = 0; ; t++) {

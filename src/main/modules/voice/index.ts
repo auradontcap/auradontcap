@@ -168,7 +168,6 @@ export function registerVoiceModule(reg: Registry, deps: VoiceDeps): void {
         if (r.code !== 0) throw new Error(`whisper.cpp a échoué : ${(r.err || r.out).trim().split('\n').slice(-2).join(' ').slice(0, 300)}`);
         text = cleanWhisperOutput(r.out);
       }
-      // Les moteurs « inventent » parfois du texte sur du bruit : on ne le renvoie pas.
       if (isHallucination(text)) text = '';
       logger.info('voice', `Transcription (${engine}) : ${text.length} caractères en ${Date.now() - t0} ms`);
       return { text, engine, ms: Date.now() - t0 };

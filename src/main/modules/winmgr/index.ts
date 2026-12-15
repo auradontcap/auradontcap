@@ -103,7 +103,6 @@ export function registerWinMgrModule(reg: Registry, deps: WinMgrDeps = {}): void
     try {
       return { points: asArray(await run(RESTORE_POINTS_SCRIPT, {})).map((p) => ({ seq: num(p.seq), description: str(p.description), date: p.date ? str(p.date) : null, type: str(p.type) })), error: null as string | null };
     } catch (e) {
-      // Windows exige souvent les droits administrateur ou la protection du système activée : on le dit tel quel.
       return { points: [], error: e instanceof Error ? e.message : String(e) };
     }
   });
@@ -111,7 +110,6 @@ export function registerWinMgrModule(reg: Registry, deps: WinMgrDeps = {}): void
   const pc = deps.powercfg ?? runPowercfg;
   reg.handle('win:power:list', null, async () => parsePowerPlans(await pc(['/list'])));
   reg.handle('win:power:set', z.object({ guid: z.string().refine(isGuid, 'Identifiant de mode invalide') }), async ({ guid }) => {
-    // Seuls les modes réellement présents sur ce PC peuvent être activés.
     const plan = parsePowerPlans(await pc(['/list'])).find((p) => p.guid === guid.toLowerCase());
     if (!plan) throw new Error('Ce mode d’alimentation n’existe pas sur ce PC.');
     if (plan.active) return parsePowerPlans(await pc(['/list']));

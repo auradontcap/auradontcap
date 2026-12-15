@@ -171,7 +171,6 @@ export function registerAutomationModule(reg: Registry, deps: AutomationDeps): v
   reg.handle('auto:save', ruleIn, async (i) => {
     const agents = i.actions.filter((a): a is Extract<typeof a, { type: 'agent' }> => a.type === 'agent');
     if (agents.length) {
-      // Accord donné une fois, ici : à chaque déclenchement l'agent agira sans redemander (compte à rebours annulable + Ctrl+Alt+Q).
       const yes = await confirm({
         title: 'Autoriser cette automatisation à contrôler ton PC ?',
         message: `« ${i.name} » : à chaque déclenchement, l’IA prendra le contrôle de la souris et du clavier.`,
@@ -216,7 +215,6 @@ export function registerAutomationModule(reg: Registry, deps: AutomationDeps): v
     return true;
   });
 
-  // Test manuel : exécute vraiment les actions (les actions sensibles demandent toujours confirmation).
   reg.handle('auto:run', z.object({ id: z.string() }), async ({ id }) => {
     const r = rules().find((x) => x.id === id);
     if (!r) throw new Error('Automatisation introuvable.');

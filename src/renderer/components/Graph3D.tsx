@@ -59,7 +59,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
       g.fillRect(0, 0, 64, 64);
       return c;
     };
-    // Socle holographique (halo + anneaux) : dessiné une seule fois, recopié à chaque image.
     let base: HTMLCanvasElement | null = null;
     const buildBase = () => {
       if (!platform || W < 10 || H < 10) return (base = null);
@@ -163,7 +162,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       if (document.hidden || W < 10) return;
-      // Économie de processeur : à l'arrêt sans focus (jeu en cours) ; sinon ~30 images/s en mouvement, ~20 au repos.
       const focused = document.hasFocus();
       if (!focused && drawn && !drag) return;
       const calm = steps <= 0 && !drag && hover < 0;
@@ -176,8 +174,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
         while (steps > 0 && performance.now() - t0 < 5) { simulate(); steps--; } // jamais plus de 5 ms par image
       }
       if (!drag && holoQuality() !== 'off') yaw += 0.0016 * (calm ? 2 : 1);
-      // ajuste l'échelle pour que le nuage remplisse la zone, quel que soit le nombre de notes
-      // (le 85e centile, pas le maximum : quelques notes isolées ne doivent pas rétrécir tout le nuage)
       if (steps > 0 || frame++ % 20 === 0) {
         const rs = P.map((p) => Math.hypot(p.x, p.y, p.z)).sort((a, b) => a - b);
         rRef = Math.max(40, rs[Math.floor(rs.length * 0.85)] ?? 40);
@@ -189,7 +185,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
       const hl = hlRef.current;
       const pr = P.map(proj);
       const act = activeRef.current ? idx.get(activeRef.current) ?? -1 : -1;
-      // survol
       hover = -1;
       let best = 14;
       pr.forEach((q, i) => {
@@ -198,7 +193,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
       });
       const near = new Set<number>();
       if (hover >= 0) for (const [a, b] of E) { if (a === hover) near.add(b); if (b === hover) near.add(a); }
-      // ─── Arêtes : traits fins de 1 px, nets ───
       ctx.lineWidth = 1;
       for (const [a, b] of E) {
         const hot = hover >= 0 && (a === hover || b === hover);
@@ -208,7 +202,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
         ctx.strokeStyle = `rgba(${A},${hot ? 0.95 : (0.22 + 0.18 * Math.min(q.f, r.f)) * (n > 150 ? 0.6 : 1) * (lit ? 1 : 0.2) * dim})`;
         ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(r.x, r.y); ctx.stroke();
       }
-      // ─── Nœuds : disques pleins et nets (halo seulement pour la note active / survolée) ───
       const order = pr.map((_, i) => i).sort((a, b) => pr[b]!.z - pr[a]!.z);
       const rad = (i: number) => (2 + Math.sqrt(nodes[i]!.links) * 1.25) * pr[i]!.f * Math.max(0.55, density) * (0.85 + 0.15 * Math.min(zoom, 3));
       for (const i of order) {
@@ -228,7 +221,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
         if (r > 3.2) { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.stroke(); }
       }
       ctx.globalAlpha = 1;
-      // ─── Étiquettes : contour sombre pour la lisibilité, sans chevauchement ───
       ctx.font = '12px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
@@ -257,7 +249,6 @@ export function Graph3D({ nodes: allNodes, edges, activeId, onOpen, highlight = 
         ctx.fillStyle = i === hover || i === act ? '#ffffff' : 'rgba(226,231,244,0.92)';
         ctx.fillText(txt, x, y);
       }
-      // ─── Info-bulle précise au survol ───
       if (hover >= 0) {
         const nd = nodes[hover]!;
         const l1 = nd.title.slice(0, 48);

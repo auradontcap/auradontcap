@@ -60,7 +60,6 @@ export function Transcript({ className = '' }: { className?: string }) {
     <div className={`transcript ${className}`} aria-live="polite">
       {msgs.map((m, i) => {
         const streaming = busy && i === msgs.length - 1;
-        // Les propositions ne s'affichent qu'une fois la réponse terminée.
         const parsed = m.role === 'assistant' && !streaming ? parseProposals(m.content) : { text: m.role === 'assistant' ? m.content.replace(/```aura-action[\s\S]*$/, '').trim() : m.content, proposals: [] as Proposal[] };
         return (
           <div key={i} className={`msg ${m.role}`}>

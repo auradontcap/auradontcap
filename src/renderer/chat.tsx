@@ -188,7 +188,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           spokenNext.current = false;
         } else if (e.type === 'error') {
           setBusy(false);
-          // Un arrêt demandé par l'utilisateur n'est pas une erreur.
           if (e.error !== 'Interrompu') setError(e.error ?? 'Erreur');
           streamRef.current = null;
           persist();

@@ -127,7 +127,6 @@ export function registerSecurityModule(
     return true;
   });
 
-  // ───────────── Analyses ─────────────
   reg.handle('sec:scan:state', null, () => scan);
 
   reg.handle('sec:scan:start', z.object({ type: z.enum(['quick', 'full', 'custom']), path: z.string().max(1024).optional() }), async ({ type, path }) => {
@@ -169,7 +168,6 @@ export function registerSecurityModule(
     return scan;
   });
 
-  // ───────────── Pare-feu ─────────────
   reg.handle('sec:firewall:rules', z.object({ query: z.string().max(100) }), async ({ query }): Promise<FirewallRule[]> => {
     const rows = await runPowerShellJson<{ name: string; display: string; enabled: boolean; dir: string; action: string }>(SCRIPTS.fwRules, { AURA_Q: query });
     return rows.map((r) => ({ name: r.name, displayName: r.display, enabled: r.enabled, direction: r.dir, action: r.action }));
@@ -189,7 +187,6 @@ export function registerSecurityModule(
     return true;
   });
 
-  // ───────────── Diagnostic & événements ─────────────
   reg.handle('sec:diagnostic', null, async () => {
     const settle = async <T>(p: Promise<T>): Promise<{ v: T | null; e?: string }> => {
       try {
@@ -227,7 +224,6 @@ export function registerSecurityModule(
     return [...fromDefender, ...events].sort((a, b) => b.at - a.at).slice(0, 200);
   });
 
-  // ───────────── Réputation VirusTotal (empreinte uniquement) ─────────────
   reg.handle('sec:vt:setKey', z.object({ secret: z.string().min(8).max(200) }), ({ secret }) => {
     deps.vault.set('virustotal', secret.trim());
     logger.audit('security', 'Clé VirusTotal enregistrée');

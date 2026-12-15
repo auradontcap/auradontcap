@@ -85,7 +85,6 @@ export function registerProjectsModule(reg: Registry, deps: FilesDeps): void {
     return true;
   });
 
-  // Mise à la corbeille Windows (récupérable), jamais suppression définitive, avec confirmation.
   reg.handle('file:trash', pathIn, async ({ path }) => {
     if (!isSafePath(path)) throw new Error('Chemin invalide.');
     if (isProtectedPath(path, deps.home)) throw new Error('Ce dossier est protégé : AURADONTCAP ne supprime rien à cet emplacement.');
